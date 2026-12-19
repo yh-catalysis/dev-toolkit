@@ -241,6 +241,7 @@ if [[ ${#ADDED_FILES[@]} -gt 0 ]] && [[ ! -f "$POST_SETUP" ]]; then
       echo "- [ ] Create the project with \`dotnet new\` (needs the SDK version in \`global.json\`)"
     fi
     echo "- [ ] Write a meaningful README.md"
+    echo "- [ ] Add project-specific rules to \`CLAUDE.md\` (build and test commands, layout)"
     echo ""
     echo "## Commit & push"
     echo ""
