@@ -83,7 +83,7 @@ Some checks need admin access to the repo: Dependabot alerts, Dependabot securit
 
 ```text
 templates/
-├── common/          # Shared across all repos (LICENSE, SECURITY.md, renovate.json, etc.)
+├── common/          # Shared across all repos (LICENSE, SECURITY.md, renovate.json, CLAUDE.md, etc.)
 ├── python/          # Python overlay (pyproject.toml, .python-version, CI, smoke test, etc.)
 ├── js/              # JS/TS overlay (.node-version, CI, etc.)
 └── dotnet/          # .NET overlay (global.json, CI, etc.)
@@ -210,7 +210,7 @@ cd dev-toolkit
 
 ```text
 templates/
-├── common/          # 全リポ共通（LICENSE, SECURITY.md, renovate.json 等）
+├── common/          # 全リポ共通（LICENSE, SECURITY.md, renovate.json, CLAUDE.md 等）
 ├── python/          # Python 用オーバーレイ（pyproject.toml, .python-version, CI, スモークテスト等）
 ├── js/              # JS/TS 用オーバーレイ（.node-version, CI 等）
 └── dotnet/          # .NET 用オーバーレイ（global.json, CI 等）
