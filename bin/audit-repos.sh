@@ -99,6 +99,7 @@ fi
 warn_item() { printf '    \033[1;33m⚠\033[0m  %s\n' "$1"; ISSUES_FOUND=$((ISSUES_FOUND + 1)); }
 ok_item()   { printf '    \033[1;32m✓\033[0m  %s\n' "$1"; }
 skip_item() { printf '    \033[2m-  %s\033[0m\n' "$1"; }
+note_item() { printf '    \033[1;34mi\033[0m  %s\n' "$1"; }
 header()    { printf '\n\033[1;36m━━ %s\033[0m\n' "$1"; }
 
 # Succeed if any of the given paths exists in the repo (stops at the first hit).
@@ -238,6 +239,13 @@ while IFS=$'\t' read -r FULL_NAME VISIBILITY LICENSE DEFAULT_BRANCH HAS_WIKI IS_
     elif [[ -n "$GRAPH_RUNS" ]]; then
       ok_item "Dependency graph job succeeding"
     fi
+  fi
+
+  # Agent instructions from an older dev-toolkit template. Only a note, not a warning:
+  # the repo may keep Copilot instructions on purpose.
+  if gh api "repos/$FULL_NAME/contents/.github/copilot-instructions.md" --silent 2>/dev/null \
+    && ! gh api "repos/$FULL_NAME/contents/CLAUDE.md" --silent 2>/dev/null; then
+    note_item "Has .github/copilot-instructions.md but no CLAUDE.md (older dev-toolkit template; Claude Code reads only CLAUDE.md)"
   fi
 
   # GitHub Actions SHA pinning check
