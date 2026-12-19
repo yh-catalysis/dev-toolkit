@@ -14,6 +14,9 @@
 - Do not loosen a pin to a major or minor range. Renovate opens the update PRs and CI checks them
 - In CI, read versions from these files (e.g. `node-version-file`, `global-json-file`) instead of repeating them in workflows
 - Declare every tool that the build, tests, or CI run, and only those. Do not rely on tools installed globally on a developer's machine
+- Before writing a version, check the project's official security announcements for known vulnerabilities in that version
+- A rule to wait a set time after a release is published (minimum release age, such as Renovate's `minimumReleaseAge`) does not apply to releases that fix a vulnerability
+- Dependabot alerts do not report vulnerabilities in the runtime itself (Node.js, Python, the .NET SDK). Do not assume you will be told automatically: check the official security announcements when you write or review these versions
 
 ## Security
 
