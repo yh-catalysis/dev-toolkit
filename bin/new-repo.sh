@@ -167,13 +167,6 @@ fi
 info "Checking common templates..."
 apply_template_layer "$TEMPLATES_DIR/common" "$REPO_DIR"
 
-# Rename LICENSE-MIT → LICENSE if both are missing
-if [[ -f "$REPO_DIR/LICENSE-MIT" && ! -f "$REPO_DIR/LICENSE" ]]; then
-  mv "$REPO_DIR/LICENSE-MIT" "$REPO_DIR/LICENSE"
-fi
-# Clean up LICENSE-MIT if LICENSE already existed
-[[ -f "$REPO_DIR/LICENSE-MIT" ]] && rm "$REPO_DIR/LICENSE-MIT"
-
 # ─── Step 4: Apply stack overlay (skip existing files) ───────────────────────
 if [[ -n "$STACK" ]]; then
   info "Checking $STACK stack templates..."
