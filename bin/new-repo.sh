@@ -10,7 +10,7 @@ set -euo pipefail
 #   3. Git initialized    → add missing templates + configure GitHub remote
 #   4. Remote configured  → add missing templates + apply security settings
 #
-# Usage: ./bin/new-repo.sh <repo-name|path> [--stack python|js] [--public|--private]
+# Usage: ./bin/new-repo.sh <repo-name|path> [--stack python|js|dotnet] [--public|--private] [--license <name>]
 # ─────────────────────────────────────────────────────────────────────────────
 
 TOOLKIT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,6 +19,7 @@ TEMPLATES_DIR="$TOOLKIT_DIR/templates"
 # ─── Defaults ────────────────────────────────────────────────────────────────
 VISIBILITY="private"
 STACK=""
+LICENSE_CHOICE=""
 TARGET=""
 GITHUB_USER="$(gh api user --jq '.login' 2>/dev/null || echo '')"
 YEAR="$(date +%Y)"
@@ -39,12 +40,16 @@ Options:
   --stack <python|js|dotnet>  Apply language-specific overlay
   --public              Create as public repository (default: private)
   --private             Create as private repository
+  --license <mit|apache-2.0|all-rights-reserved|none>
+                        License to add. Required for a public repository.
+                        A private one gets no license unless you choose one.
+                        An existing license file is never changed
   --clone-dir <path>    Clone destination (default: $CLONE_DIR)
   -h, --help            Show this help
 
 Examples:
   # Brand new project
-  $(basename "$0") my-tool --stack python --public
+  $(basename "$0") my-tool --stack python --public --license mit
 
   # Existing directory (with or without git init)
   $(basename "$0") ./my-existing-project --stack js
@@ -85,6 +90,7 @@ replace_placeholders() {
       -e "s/{{PROJECT_NAME}}/$REPO_NAME/g" \
       -e "s/{{YEAR}}/$YEAR/g" \
       -e "s/{{GITHUB_USER}}/$GITHUB_USER/g" \
+      -e "$LICENSE_SPDX_EDIT" \
       "$file"
   fi
 }
@@ -105,6 +111,8 @@ while [[ $# -gt 0 ]]; do
     --stack)     STACK="$2"; shift 2 ;;
     --public)    VISIBILITY="public"; shift ;;
     --private)   VISIBILITY="private"; shift ;;
+    --license)   [[ $# -ge 2 ]] || error "--license needs a value"
+                 LICENSE_CHOICE="$2"; shift 2 ;;
     --clone-dir) CLONE_DIR="$2"; shift 2 ;;
     -h|--help)   usage ;;
     -*)          error "Unknown option: $1" ;;
@@ -115,6 +123,15 @@ done
 [[ -z "$TARGET" ]] && error "Repository name or path is required"
 [[ -z "$GITHUB_USER" ]] && error "Not logged in to GitHub. Run 'gh auth login' first"
 [[ -n "$STACK" && "$STACK" != "python" && "$STACK" != "js" && "$STACK" != "dotnet" ]] && error "Unknown stack: $STACK (use 'python', 'js', or 'dotnet')"
+
+# SPDX identifier for package manifests. Empty when there is none to declare.
+LICENSE_SPDX=""
+case "$LICENSE_CHOICE" in
+  ""|none|all-rights-reserved) ;;
+  mit)        LICENSE_SPDX="MIT" ;;
+  apache-2.0) LICENSE_SPDX="Apache-2.0" ;;
+  *) error "Unknown license: $LICENSE_CHOICE (use 'mit', 'apache-2.0', 'all-rights-reserved', or 'none')" ;;
+esac
 
 # ─── Resolve target directory and repo name ──────────────────────────────────
 if [[ "$TARGET" == */* || "$TARGET" == .* ]]; then
@@ -136,7 +153,17 @@ if $HAS_GIT; then
   REMOTE_URL="$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || echo '')"
   [[ -n "$REMOTE_URL" ]] && HAS_REMOTE=true
 fi
-gh repo view "$REPO_FULL" &>/dev/null && HAS_GITHUB_REPO=true
+if ACTUAL_VISIBILITY="$(gh repo view "$REPO_FULL" --json visibility --jq '.visibility' 2>/dev/null)"; then
+  HAS_GITHUB_REPO=true
+  # Re-running on a public repo without --public must not skip the license check
+  [[ "$ACTUAL_VISIBILITY" == "PUBLIC" ]] && VISIBILITY="public"
+fi
+
+EXISTING_LICENSE=""
+if $HAS_DIR; then
+  EXISTING_LICENSE="$(find "$REPO_DIR" -maxdepth 1 -type f \
+    \( -iname 'LICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' \) -exec basename {} \; | sort | head -n 1)"
+fi
 
 echo ""
 info "Detected state for '$REPO_NAME':"
@@ -144,7 +171,25 @@ echo "   Directory exists:  $HAS_DIR"
 echo "   Git initialized:   $HAS_GIT"
 echo "   Remote configured: $HAS_REMOTE"
 echo "   GitHub repo exists: $HAS_GITHUB_REPO"
+echo "   License file:      ${EXISTING_LICENSE:-none}"
 echo ""
+
+# Choosing a license is the owner's decision, and a granted one cannot be taken
+# back from people who already have a copy. Stop before anything is created.
+if [[ "$VISIBILITY" == "public" && -z "$EXISTING_LICENSE" && -z "$LICENSE_CHOICE" ]]; then
+  error "A public repository needs a license decision. Add --license mit, apache-2.0, all-rights-reserved, or none"
+fi
+
+# The manifest must not declare a license that differs from the existing file
+if [[ -n "$EXISTING_LICENSE" ]]; then
+  [[ -n "$LICENSE_CHOICE" ]] && warn "Keeping the existing $EXISTING_LICENSE; --license $LICENSE_CHOICE is ignored"
+  LICENSE_SPDX=""
+fi
+if [[ -n "$LICENSE_SPDX" ]]; then
+  LICENSE_SPDX_EDIT="s/{{LICENSE_SPDX}}/$LICENSE_SPDX/g"
+else
+  LICENSE_SPDX_EDIT="/{{LICENSE_SPDX}}/d"
+fi
 
 # ─── Step 1: Ensure directory exists ─────────────────────────────────────────
 if ! $HAS_DIR; then
@@ -167,12 +212,14 @@ fi
 info "Checking common templates..."
 apply_template_layer "$TEMPLATES_DIR/common" "$REPO_DIR"
 
-# Rename LICENSE-MIT → LICENSE if both are missing
-if [[ -f "$REPO_DIR/LICENSE-MIT" && ! -f "$REPO_DIR/LICENSE" ]]; then
-  mv "$REPO_DIR/LICENSE-MIT" "$REPO_DIR/LICENSE"
+if [[ -n "$EXISTING_LICENSE" ]]; then
+  LICENSE_RESULT="$EXISTING_LICENSE (already existed)"
+elif [[ -z "$LICENSE_CHOICE" || "$LICENSE_CHOICE" == "none" ]]; then
+  LICENSE_RESULT="none"
+else
+  copy_if_missing "$TEMPLATES_DIR/licenses/$LICENSE_CHOICE" "$REPO_DIR/LICENSE"
+  LICENSE_RESULT="$LICENSE_CHOICE"
 fi
-# Clean up LICENSE-MIT if LICENSE already existed
-[[ -f "$REPO_DIR/LICENSE-MIT" ]] && rm "$REPO_DIR/LICENSE-MIT"
 
 # ─── Step 4: Apply stack overlay (skip existing files) ───────────────────────
 if [[ -n "$STACK" ]]; then
@@ -240,6 +287,9 @@ if [[ ${#ADDED_FILES[@]} -gt 0 ]] && [[ ! -f "$POST_SETUP" ]]; then
     if [[ "$STACK" == "dotnet" ]]; then
       echo "- [ ] Create the project with \`dotnet new\` (needs the SDK version in \`global.json\`)"
     fi
+    if [[ "$LICENSE_RESULT" == "none" ]]; then
+      echo "- [ ] No license was added. Before you make this repository public or share the code, decide on one"
+    fi
     echo "- [ ] Write a meaningful README.md"
     echo "- [ ] Add project-specific rules to \`CLAUDE.md\` (build and test commands, layout)"
     echo ""
@@ -268,6 +318,7 @@ echo "   Local:      $REPO_DIR"
 echo "   GitHub:     https://github.com/$REPO_FULL"
 [[ -n "$STACK" ]] && echo "   Stack:      $STACK"
 echo "   Visibility: $VISIBILITY"
+echo "   License:    $LICENSE_RESULT"
 echo ""
 
 if [[ ${#ADDED_FILES[@]} -gt 0 ]]; then
