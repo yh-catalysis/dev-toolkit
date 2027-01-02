@@ -29,7 +29,7 @@ cd dev-toolkit
 ./bin/new-repo.sh my-tool --stack python
 
 # Create a public JS/TS project
-./bin/new-repo.sh my-app --stack js --public
+./bin/new-repo.sh my-app --stack js --public --license mit
 
 # Apply security settings to an existing repo
 ./bin/secure-repo.sh owner/repo-name
@@ -47,6 +47,23 @@ cd dev-toolkit
 | Commits | None. The GitHub repo stays empty until you push. `POST_SETUP.md` lists the steps |
 
 You can run the same command again: existing files are left as they are, and only what is missing is added.
+
+### Choosing a license
+
+`new-repo.sh` never picks a license for you. Once someone has a copy under an open source license, you cannot take that permission back, so choose one with `--license`.
+
+| Value | What is added |
+| --- | --- |
+| `mit` | MIT License |
+| `apache-2.0` | Apache License 2.0 |
+| `all-rights-reserved` | A notice that no permission is granted |
+| `none` | Nothing |
+
+- Without `--license`, a private repo gets no license file, and a public one stops before anything is created
+- An existing license file is never changed
+- The Python template declares the same license in `pyproject.toml`, or leaves the field out if there is none to declare
+
+If you change the license when you make a private repo public, the old license stays in the Git history. To publish without it, start the public repo from a fresh history.
 
 ### Choosing which repos `audit-repos.sh` checks
 
@@ -83,7 +100,8 @@ Some checks need admin access to the repo: Dependabot alerts, Dependabot securit
 
 ```text
 templates/
-├── common/          # Shared across all repos (LICENSE, SECURITY.md, renovate.json, CLAUDE.md, etc.)
+├── common/          # Shared across all repos (SECURITY.md, renovate.json, CLAUDE.md, etc.)
+├── licenses/        # Licenses to choose from with --license
 ├── python/          # Python overlay (pyproject.toml, .python-version, CI, smoke test, etc.)
 ├── js/              # JS/TS overlay (.node-version, CI, etc.)
 └── dotnet/          # .NET overlay (global.json, CI, etc.)
@@ -156,7 +174,7 @@ cd dev-toolkit
 ./bin/new-repo.sh my-tool --stack python
 
 # JS/TS プロジェクト（パブリック）
-./bin/new-repo.sh my-app --stack js --public
+./bin/new-repo.sh my-app --stack js --public --license mit
 
 # 既存リポジトリにセキュリティ設定を適用
 ./bin/secure-repo.sh owner/repo-name
@@ -174,6 +192,23 @@ cd dev-toolkit
 | コミット | しない。プッシュするまで GitHub のリポジトリは空のまま。手順は `POST_SETUP.md` に書かれる |
 
 同じコマンドは再度実行できる。既存のファイルはそのままで、足りないものだけを追加する。
+
+### ライセンスの選び方
+
+`new-repo.sh` が、ライセンスを勝手に決めることはありません。オープンソースのライセンスで一度渡したコードの許諾は取り消せないので、`--license` で選びます。
+
+| 値 | 入るもの |
+| --- | --- |
+| `mit` | MIT License |
+| `apache-2.0` | Apache License 2.0 |
+| `all-rights-reserved` | 利用を許諾しないことの表示 |
+| `none` | 何も入れない |
+
+- `--license` を付けないと、非公開ならライセンスのファイルを入れず、公開なら何も作らずに止まる
+- 既にあるライセンスのファイルは変えない
+- Python のテンプレートは、`pyproject.toml` にも同じライセンスを書く。書くものが無ければ項目ごと省く
+
+非公開のリポジトリを公開するときにライセンスを変えても、前のライセンスは Git の履歴に残ります。残したくなければ、履歴を新しくして公開用のリポジトリを作ります。
 
 ### `audit-repos.sh` の監査対象の選び方
 
@@ -210,7 +245,8 @@ cd dev-toolkit
 
 ```text
 templates/
-├── common/          # 全リポ共通（LICENSE, SECURITY.md, renovate.json, CLAUDE.md 等）
+├── common/          # 全リポ共通（SECURITY.md, renovate.json, CLAUDE.md 等）
+├── licenses/        # --license で選ぶライセンス
 ├── python/          # Python 用オーバーレイ（pyproject.toml, .python-version, CI, スモークテスト等）
 ├── js/              # JS/TS 用オーバーレイ（.node-version, CI 等）
 └── dotnet/          # .NET 用オーバーレイ（global.json, CI 等）
